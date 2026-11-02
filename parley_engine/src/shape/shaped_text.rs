@@ -80,12 +80,13 @@ impl ShapedText {
 
     /// Reserve capacity for at least `additional_chars` more characters.
     ///
-    /// This speculatively reserves capacity for `additional_chars` more clusters and glyphs.
+    /// This speculatively reserves capacity for `additional_chars` more clusters.
     #[inline]
     pub(crate) fn reserve(&mut self, additional_chars: usize) {
         self.characters.reserve(additional_chars);
         self.shaped_clusters.reserve(additional_chars);
-        self.glyphs.reserve(additional_chars);
+        // Single zero-offset glyphs live in their clusters. Allocate the separate
+        // glyph array only when shaping actually produces out-of-line glyphs.
     }
 
     /// Clear the result while retaining capacity.
@@ -608,6 +609,22 @@ mod tests {
             &mut shaped,
         );
         shaped
+    }
+
+    #[test]
+    fn inline_glyphs_do_not_allocate_an_unused_glyph_array() {
+        let text = "x".repeat(8192);
+        let shaped = shape_with_font(&text, ROBOTO);
+        assert_eq!(shaped.characters.len(), text.len());
+        assert_eq!(shaped.shaped_clusters.len(), text.len());
+        assert!(
+            shaped
+                .shaped_clusters
+                .iter()
+                .all(|cluster| cluster.has_inline_glyph())
+        );
+        assert!(shaped.glyphs.is_empty());
+        assert_eq!(shaped.glyphs.capacity(), 0);
     }
 
     /// A run can shape into no glyphs at all: `HarfRust` normally shapes `default-ignorable`
