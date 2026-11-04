@@ -175,8 +175,6 @@ pub struct CharInfo {
     pub script: Script,
     /// The impact this character has on directionality.
     pub bidi_class: icu_properties::props::BidiClass,
-    /// Whether or not the character is a bracket, plus mirror data if so.
-    pub bracket: BidiMirroringGlyph,
     flags: u16,
 }
 
@@ -220,7 +218,6 @@ impl CharInfo {
     fn new(
         script: Script,
         bidi_class: icu_properties::props::BidiClass,
-        bracket: BidiMirroringGlyph,
         is_variation_selector: bool,
         is_region_indicator: bool,
         is_control: bool,
@@ -238,7 +235,6 @@ impl CharInfo {
         Self {
             script,
             bidi_class,
-            bracket,
             flags: (is_variation_selector as u16) << Self::VARIATION_SELECTOR_SHIFT
                 | (is_region_indicator as u16) << Self::REGION_INDICATOR_SHIFT
                 | (is_control as u16) << Self::CONTROL_SHIFT
@@ -735,13 +731,10 @@ pub(crate) fn analyze_text(
                 };
 
                 needs_bidi_resolution |= bidi::needs_bidi_resolution(bidi_class);
-                // TODO: maybe extend Properties to u64 to fit BidiMirroringGlyph
-                let bracket = data_sources.brackets().get(ch);
 
                 analysis.info.push(CharInfo::new(
                     script,
                     bidi_class,
-                    bracket,
                     is_variation_selector,
                     is_region_indicator,
                     general_category == GeneralCategory::Control,
@@ -763,12 +756,12 @@ pub(crate) fn analyze_text(
 
     if needs_bidi_resolution || options.base_direction == BaseDirection::Rtl {
         analyzer.bidi.resolve(
-            text.chars().zip(
-                analysis
-                    .info
-                    .iter()
-                    .map(|info| (info.bidi_class, info.bracket)),
-            ),
+            // Bracket properties are only consumed by bidi resolution. Looking
+            // them up here avoids retaining that payload for every character,
+            // including the common LTR case which never enters this pass.
+            text.chars()
+                .zip(&analysis.info)
+                .map(|(ch, info)| (ch, (info.bidi_class, data_sources.brackets().get(ch)))),
             options.base_direction,
         );
         core::mem::swap(&mut analysis.levels, &mut analyzer.bidi.levels);
@@ -818,25 +811,4 @@ fn has_word_dictionary(script: Script) -> bool {
 }
 
 #[cfg(test)]
-mod test {
-    use alloc::vec::Vec;
-    use icu_segmenter::WordSegmenter;
-    use icu_segmenter::options::WordBreakInvariantOptions;
-
-    /// For some characters, determining word boundaries requires a dictionary lookup.
-    ///
-    /// Without dictionaries, ICU4X reports such runs as being a single word. But note
-    /// UAX #29 Rule WB999 says that, without a dictionary, there should be word boundaries.
-    ///
-    /// We do that patchup ourselves. Once this test starts failing, it's likely ICU4X now follows
-    /// that rule, and we can drop the patchup (the code calling [`super::has_word_dictionary`]).
-    /// Once that's the case, [`parley_data::Properties::needs_dictionary_word_break`] can also be
-    /// dropped.
-    #[test]
-    fn icu4x_word_segmentation_patchup_required() {
-        let segmenter =
-            WordSegmenter::new_for_non_complex_scripts(WordBreakInvariantOptions::default());
-        let breaks: Vec<_> = segmenter.segment_str("中文文本测试").collect();
-        assert_eq!(breaks, &[0, 18]);
-    }
-}
+mod tests;
