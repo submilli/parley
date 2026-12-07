@@ -612,6 +612,16 @@ mod tests {
     }
 
     #[test]
+    fn multibyte_text_reserves_by_character() {
+        let text = "é".repeat(256);
+        let shaped = shape_with_font(&text, ROBOTO);
+        assert_eq!(shaped.characters.len(), 256);
+        assert_eq!(shaped.shaped_clusters.len(), 256);
+        assert!(shaped.characters.capacity() < text.len());
+        assert!(shaped.shaped_clusters.capacity() < text.len());
+    }
+
+    #[test]
     fn inline_glyphs_do_not_allocate_an_unused_glyph_array() {
         let text = "x".repeat(8192);
         let shaped = shape_with_font(&text, ROBOTO);

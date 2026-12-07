@@ -148,9 +148,8 @@ impl Shaper {
         shaped_text: &mut ShapedText,
     ) {
         shaped_text.clear();
-        shaped_text.reserve(text.len());
-
         let char_count = analysis.char_info().len();
+        shaped_text.reserve(char_count);
         debug_assert_eq!(
             char_style_indices.len(),
             char_count,
@@ -330,7 +329,7 @@ fn shape_segment(
 
         // Use the entire run text including newlines.
         let run_text = &text[range.byte_range.clone()];
-        buffer.reserve(run_text.len());
+        buffer.reserve(range.char_range.len());
         #[expect(clippy::cast_possible_truncation, reason = "Deferred")]
         for (i, ch) in run_text.chars().enumerate() {
             // Ensure that each cluster's index matches the index into `infos`. This is required

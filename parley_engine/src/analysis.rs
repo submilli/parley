@@ -699,7 +699,9 @@ pub(crate) fn analyze_text(
 
     let mut needs_bidi_resolution = false;
 
-    analysis.info.reserve(text.len());
+    if analysis.info.capacity() < text.len() {
+        analysis.info.reserve(text.chars().count());
+    }
     boundary_iter
         // Note the line segmenter reports a break position after a forced break (like '\n'). We
         // don't consider that to be a soft wrap opportunity, so we ignore it if the preceding

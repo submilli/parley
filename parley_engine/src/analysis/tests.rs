@@ -7,6 +7,15 @@ use icu_segmenter::{WordSegmenter, options::WordBreakInvariantOptions};
 use crate::{Analysis, AnalysisOptions, Analyzer};
 
 #[test]
+fn multibyte_analysis_reserves_by_character() {
+    let text = "é".repeat(256);
+    let mut analysis = Analysis::new();
+    Analyzer::new().analyze(&text, &AnalysisOptions::default(), &mut analysis);
+    assert_eq!(analysis.char_info().len(), 256);
+    assert!(analysis.info.capacity() < text.len());
+}
+
+#[test]
 fn long_ltr_analysis_does_not_retain_bidi_lookup_payloads() {
     let text = "x".repeat(1_500_000);
     let mut analysis = Analysis::new();
